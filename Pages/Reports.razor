@@ -1,0 +1,156 @@
+﻿@page "/reports"
+@using System.Text.Json;
+
+<div style="max-width: 400px; margin: 0 auto; padding: 20px; font-family: sans-serif;">
+    <h1 style="text-align: center; color: #01796f; margin-bottom: 20px;">WattTracker</h1>
+    <p style="text-align: center; color: #718096; margin-bottom: 30px;">Отчет</p>
+
+    <!-- Блок с исходными данными для расчета -->
+    <div style="border: 1px solid #E2E8F0; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
+        <h3 style="margin-top: 0; color: #2D3748;">Данные для расчета</h3>
+        <p><strong>Прошлое показание:</strong> @(string.IsNullOrEmpty(Home.PreviousReading) ? "нет данных" : $"{Home.PreviousReading} кВт*ч от {Home.PreviousDate}")</p>
+        <p><strong>Текущее показание:</strong> @Home.SavedReading кВт*ч от @Home.SavedDate</p>
+        <p><strong>Тариф:</strong> @Tariffs.SavedTariff руб. / кВт*ч (от @Tariffs.SavedTariffDate)</p>
+    </div>
+
+    <!-- Если расчет уже выполнен, показываем результаты -->
+    @if (CalculationDone)
+    {
+        <div style="border: 1px solid #01796f; padding: 20px; border-radius: 12px; background-color: #F0FFF4; margin-bottom: 20px;">
+            <h3 style="margin-top: 0; color: #01796f;">Итоговый расчет</h3>
+            <p><strong>Объем потребления:</strong> @ResultVolume кВт*ч</p>
+            <p><strong>Итоговая стоимость:</strong> @ResultCost руб.</p>
+
+            <!-- Блок визуализации (полосы) -->
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px dashed #A0AEC0;">
+                <p style="font-weight: bold; color: #2D3748; margin-bottom: 15px;">Наглядная статистика</p>
+                
+                <!-- Полоса объема -->
+                <div style="margin-bottom: 15px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #718096; margin-bottom: 5px;">
+                        <span>Объем потребления</span>
+                        <span>@ResultVolume кВт*ч</span>
+                    </div>
+                    <div style="background-color: #E2E8F0; border-radius: 8px; height: 24px; width: 100%; overflow: hidden;">
+                        <div style="background-color: @GetVolumeColor(); height: 100%; width: @(GetVolumePercent())%; transition: width 0.5s;"></div>
+                    </div>
+                </div>
+
+                <!-- Полоса стоимости -->
+                <div>
+                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #718096; margin-bottom: 5px;">
+                        <span>Итоговая стоимость</span>
+                        <span>@ResultCost руб.</span>
+                    </div>
+                    <div style="background-color: #E2E8F0; border-radius: 8px; height: 24px; width: 100%; overflow: hidden;">
+                        <div style="background-color: @GetVolumeColor(); height: 100%; width: @(GetCostPercent())%; transition: width 0.5s;"></div>
+                    </div>
+                </div>
+                
+                <p style="text-align: center; font-size: 11px; color: #A0AEC0; margin-top: 15px;">* Шкала объема: до 300 кВт*ч. Шкала стоимости: до 2000 руб.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Кнопка запуска расчета, если его еще не было -->
+        <button @onclick="Calculate" style="width: 100%; padding: 12px; background-color: #01796f; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-family: sans-serif; margin-bottom: 15px;">
+            Рассчитать отчет
+        </button>
+    }
+
+    <!-- Блок вывода сообщений -->
+    @if (Message != "")
+    {
+        <p style="margin-top: 20px; text-align: center; font-weight: bold; color: @MessageColor;">@Message</p>
+    }
+</div>
+
+@code {
+    // Переменные состояния
+    private bool CalculationDone { get; set; } = false;
+    private double ResultVolume { get; set; } = 0;
+    private double ResultCost { get; set; } = 0;
+    private string Message { get; set; } = "";
+    private string MessageColor { get; set; } = "";
+
+    // Метод расчета
+    private void Calculate()
+    {
+        if (string.IsNullOrEmpty(Home.SavedJson) || Tariffs.SavedTariff <= 0)
+        {
+            Message = "Ошибка: сначала введите показания и тариф!";
+            MessageColor = "#fc2847";
+            return;
+        }
+
+        try
+        {
+            // 1. Читаем JSON-строку из модуля показаний
+            var readingData = JsonSerializer.Deserialize<Dictionary<string, string>>(Home.SavedJson);
+            if (readingData == null) { Message = "Ошибка JSON"; return; }
+            string currentStr = readingData["Value"];
+
+            // 2. Парсим текущее показание
+            if (double.TryParse(currentStr, out double current))
+            {
+                // 3. Берем прошлое показание из JSON
+                double previous = 0;
+                if (readingData.ContainsKey("Previous") && !string.IsNullOrEmpty(readingData["Previous"]))
+                {
+                    double.TryParse(readingData["Previous"], out previous);
+                }
+
+                ResultVolume = current - previous;
+                
+                if (ResultVolume < 0)
+                {
+                    Message = "Ошибка: текущие показания меньше прошлых!";
+                    MessageColor = "#fc2847";
+                    return;
+                }
+
+                ResultCost = Math.Round(ResultVolume * Tariffs.SavedTariff, 2);
+                CalculationDone = true;
+                Message = "Отчет успешно сформирован!";
+                MessageColor = "#1cac78";
+            }
+            else
+            {
+                Message = "Ошибка в данных показаний!";
+                MessageColor = "#fc2847";
+            }
+        }
+        catch
+        {
+            Message = "Ошибка чтения JSON-данных!";
+            MessageColor = "#fc2847";
+        }
+    }
+    // Метод для расчета ширины полосы объема (в процентах от 300)
+    private int GetVolumePercent()
+    {
+        double max = 300;
+        double percent = (ResultVolume / max) * 100;
+        if (percent > 100) return 100;
+        if (percent < 5) return 5;
+        return (int)percent;
+    }
+
+    // Метод для выбора цвета полосы (красный при перерасходе)
+    private string GetVolumeColor()
+    {
+        if (ResultVolume > 200) return "#fc2847";
+        return "#01796f";
+    }
+
+    // Метод для расчета ширины полосы стоимости (в процентах от 2000)
+    private int GetCostPercent()
+    {
+        double max = 2000;
+        double percent = (ResultCost / max) * 100;
+        if (percent > 100) return 100;
+        if (percent < 5) return 5;
+        return (int)percent;
+    }
+}
