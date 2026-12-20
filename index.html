@@ -36,6 +36,14 @@
         <span class="dismiss">🗙</span>
     </div>
     <script src="_framework/blazor.webassembly.sqtsbfbg9z.js"></script>
+<script>
+  window.addEventListener('load', function() {
+    const base = document.querySelector('base').href;
+    document.querySelectorAll('a[href^="/"]').forEach(function(a) {
+      a.href = base.replace(/\/$/, '') + a.getAttribute('href');
+    });
+  });
+</script>
 </body>
 
 </html>
