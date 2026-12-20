@@ -3,7 +3,6 @@
 <div style="max-width: 400px; margin: 0 auto; padding: 20px; font-family: sans-serif;">
     <h1 style="text-align: center; color: #01796f; margin-bottom: 20px;">WattTracker</h1>
     
-    <!-- Если тариф уже задан, показываем его и дату -->
     @if (SavedTariff > 0)
     {
         <div style="background-color: #F0F4F8; border-left: 4px solid #01796f; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
@@ -15,7 +14,6 @@
         <p style="text-align: center; color: #718096; margin-bottom: 30px;">Тариф не задан. Укажите стоимость электроэнергии.</p>
     }
 
-    <!-- Карточка с формой ввода -->
     <div style="border: 1px solid #E2E8F0; padding: 20px; border-radius: 12px;">
         
         <label style="display: block; margin-bottom: 5px;">Стоимость 1 кВт*ч (в рублях):</label>
@@ -26,7 +24,6 @@
         </button>
     </div>
 
-    <!-- Блок вывода сообщений -->
     @if (Message != "")
     {
         <p style="margin-top: 20px; text-align: center; font-weight: bold; color: @MessageColor;">@Message</p>
@@ -34,19 +31,15 @@
 </div>
 
 @code {
-    // Переменные для ввода
     private string InputTariff { get; set; } = "";
     private string Message { get; set; } = "";
     private string MessageColor { get; set; } = "";
 
-    // Статические переменные для передачи данных
     public static double SavedTariff { get; set; } = 0;
     public static string SavedTariffDate { get; set; } = "";
 
-    // Метод сохранения тарифа
     private void SaveTariff()
     {
-        // Проверка на пустое поле
         if (string.IsNullOrWhiteSpace(InputTariff))
         {
             Message = "Ошибка: поле не может быть пустым!";
@@ -54,10 +47,8 @@
             return;
         }
 
-        // Используем double, так как цена может быть с копейками
         if (double.TryParse(InputTariff, out double result))
         {
-            // Проверка, что тариф больше нуля
             if (result <= 0)
             {
                 Message = "Ошибка: тариф должен быть больше нуля!";
@@ -65,7 +56,6 @@
                 return;
             }
 
-            // Сохраняем тариф и дату его установки
             SavedTariff = result;
             SavedTariffDate = DateTime.Today.ToString("dd.MM.yyyy");
             

@@ -4,38 +4,32 @@
 <div style="max-width: 400px; margin: 0 auto; padding: 20px; font-family: sans-serif;">
     <h1 style="text-align: center; color: #01796f; margin-bottom: 20px;">WattTracker</h1>
     
-    <!-- Блок умной подсказки: если данных еще нет, просим ввести прошлый месяц -->
     @if (string.IsNullOrEmpty(SavedReading))
     {
         <p style="text-align: center; color: #718096; margin-bottom: 30px;">Внесите показания за прошлый месяц.</p>
     }
     else
     {
-        <!-- Если данные есть, показываем предыдущее значение и дату -->
         <div style="background-color: #F0F4F8; border-left: 4px solid #01796f; padding: 10px; margin-bottom: 20px; border-radius: 4px;">
             <p style="margin: 0; color: #4A5568;"><strong>Предыдущее показание:</strong> @SavedReading кВт*ч (от @SavedDate)</p>
         </div>
     }
 
-    <!-- Карточка с формой ввода -->
     <div style="border: 1px solid #E2E8F0; padding: 20px; border-radius: 12px;">
         
         <label style="display: block; margin-bottom: 5px;">Дата:</label>
         <input type="date" @bind="InputDate" style="width: 100%; padding: 10px; border: 1px solid #CBD5E0; border-radius: 8px; margin-bottom: 15px; box-sizing: border-box; background-color: #FFFFFF; color: #1A202C; -webkit-appearance: none; appearance: none; text-align: left;" />
 
-        <!-- Динамический текст: меняется в зависимости от того, есть ли уже показания -->
         <label style="display: block; margin-bottom: 5px;">
             @(string.IsNullOrEmpty(SavedReading) ? "Введите показания за прошлый месяц (кВт*ч):" : "Введите текущие показания (кВт*ч):")
         </label>
         <input type="text" @bind="InputValue" style="width: 100%; padding: 10px; border: 1px solid #CBD5E0; border-radius: 8px; margin-bottom: 15px; box-sizing: border-box;" />
 
-        <!-- Кнопка вызова метода сохранения -->
         <button @onclick="SaveReading" style="width: 100%; padding: 12px; background-color: #01796f; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-family: sans-serif;">
             Сохранить
         </button>
     </div>
 
-    <!-- Блок вывода сообщений об успехе или ошибке -->
     @if (Message != "")
     {
         <p style="margin-top: 20px; text-align: center; font-weight: bold; color: @MessageColor;">@Message</p>
@@ -43,23 +37,19 @@
 </div>
 
 @code {
-    // Переменные для привязки к полям ввода (Input)
     private DateTime InputDate { get; set; } = DateTime.Today;
     private string InputValue { get; set; } = "";
     private string Message { get; set; } = "";
     private string MessageColor { get; set; } = "";
 
-    // Статические переменные для хранения и передачи данных между модулями
     public static string SavedDate { get; set; } = "";
     public static string SavedReading { get; set; } = "";
     public static string PreviousReading { get; set; } = "";
     public static string PreviousDate { get; set; } = "";
-    public static string SavedJson { get; set; } = ""; // Здесь храним JSON-строку
+    public static string SavedJson { get; set; } = "";
 
-    // Метод сохранения показаний
     private void SaveReading()
     {
-        // Проверка на пустое поле
         if (string.IsNullOrWhiteSpace(InputValue))
         {
             Message = "Ошибка: поле не может быть пустым!";
@@ -67,10 +57,8 @@
             return;
         }
 
-        // Попытка преобразовать введенный текст в целое число
         if (int.TryParse(InputValue, out int result))
         {
-            // Проверка, что число больше нуля
             if (result <= 0) 
             {
                 Message = "Ошибка: число должно быть больше нуля!";
@@ -78,29 +66,25 @@
                 return;
             }
 
-            // Если уже есть сохраненное значение, сдвигаем его в "прошлое"
             if (!string.IsNullOrEmpty(SavedReading))
             {
                 PreviousReading = SavedReading; 
                 PreviousDate = SavedDate; 
             }
             
-            // Сохраняем новые значения
             SavedDate = InputDate.ToString("dd.MM.yyyy");
             SavedReading = InputValue; 
 
-            // Формируем JSON-пакет (объект) и сериализуем (превращаем в строку)
+            // json для модуля отчетов
             var readingData = new { Date = SavedDate, Value = SavedReading, Previous = PreviousReading };
             SavedJson = JsonSerializer.Serialize(readingData);
 
-            // Выводим сообщение об успехе и очищаем поле ввода
             Message = $"Сохранено: {InputValue} кВт*ч за {SavedDate}";
             MessageColor = "#1cac78";
             InputValue = "";
         }
         else
         {
-            // Если пользователь ввел текст или спецсимволы
             Message = "Ошибка: введите только цифры!";
             MessageColor = "#fc2847";
         }
